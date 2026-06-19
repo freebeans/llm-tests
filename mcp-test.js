@@ -3,6 +3,8 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
+  ListPromptsRequestSchema,
+  GetPromptRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 
 // 1. Initialize the Server
@@ -12,7 +14,8 @@ const server = new Server({
   version: "1.0.0",
 }, {
   capabilities: {
-    tools: {}, // We are telling the client this server has "tools"
+    tools: {},   // Este servidor expõe "tools" (ferramentas que a LLM chama)
+    prompts: {}, // ...e "prompts" (templates que o USUÁRIO aciona)
   },
 });
 
@@ -65,6 +68,58 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   // If a tool is requested that doesn't exist
   throw new Error(`Tool not found: ${name}`);
+});
+
+/**
+ * 3b. Listar os Prompts disponíveis
+ * Espelha o ListTools: aqui anunciamos quais "templates" o usuário pode acionar.
+ * Repare no campo `arguments` — é o que torna o prompt PARAMETRIZÁVEL.
+ */
+server.setRequestHandler(ListPromptsRequestSchema, async () => {
+  return {
+    prompts: [
+      {
+        name: "explicar_soma",
+        description:
+          "Pede uma explicação didática, passo a passo, de como somar dois números",
+        arguments: [
+          { name: "a", description: "Primeiro número", required: true },
+          { name: "b", description: "Segundo número", required: true },
+        ],
+      },
+    ],
+  };
+});
+
+/**
+ * 3c. Renderizar um Prompt quando o USUÁRIO o aciona
+ * Diferente do CallTool (a LLM agindo), aqui só montamos um texto a partir
+ * dos argumentos e o devolvemos. Esse texto vira a primeira mensagem da LLM.
+ */
+server.setRequestHandler(GetPromptRequestSchema, async (request) => {
+  const { name, arguments: args } = request.params;
+
+  if (name === "explicar_soma") {
+    const a = args?.a ?? "?";
+    const b = args?.b ?? "?";
+
+    return {
+      description: `Explicação didática da soma de ${a} e ${b}`,
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text:
+              `Explique, passo a passo e de forma didática, como somar ${a} e ${b}. ` +
+              `Se julgar útil, você pode usar a ferramenta calculate_sum para conferir o resultado.`,
+          },
+        },
+      ],
+    };
+  }
+
+  throw new Error(`Prompt not found: ${name}`);
 });
 
 /**

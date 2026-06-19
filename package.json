@@ -2,10 +2,10 @@
   "type": "module",
   "name": "my-mcp-server",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "mcp-test.js",
   "scripts": {
-    "start": "node index.js",
-    "inspect": "npx @modelcontextprotocol/inspector node index.js"
+    "start-mcp": "node mcp-test.js",
+    "inspect-mcp": "npx @modelcontextprotocol/inspector node mcp-test.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0"
